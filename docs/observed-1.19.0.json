@@ -1,0 +1,45 @@
+{
+  "reproduced": true,
+  "source": {
+    "instanceId": "source-b12bbc157b7f4c60b6582beec07985e2",
+    "status": "Failed",
+    "detachedEventId": 1,
+    "originalDetachedId": "5e4d54fdb1a951af99bfa912fe40583a"
+  },
+  "before": {
+    "instanceId": "rerun-before-source-b12bbc157b7f4c60b6582beec07985e2",
+    "eventId": 0,
+    "status": "Completed",
+    "detachedInstanceIds": [
+      "068f3d2a1150507e88cedadad3d75d34"
+    ],
+    "detachedRuns": [
+      {
+        "instanceId": "068f3d2a1150507e88cedadad3d75d34",
+        "status": "Completed",
+        "activityOutput": "detached:068f3d2a1150507e88cedadad3d75d34"
+      }
+    ]
+  },
+  "after": {
+    "instanceId": "rerun-after-source-b12bbc157b7f4c60b6582beec07985e2",
+    "eventId": 2,
+    "status": "Completed",
+    "detachedInstanceIds": [
+      "5e4d54fdb1a951af99bfa912fe40583a",
+      "e894649ba3bb550d8a2d9463c869f11a"
+    ],
+    "detachedRuns": [
+      {
+        "instanceId": "5e4d54fdb1a951af99bfa912fe40583a",
+        "status": "Completed",
+        "activityOutput": "detached:5e4d54fdb1a951af99bfa912fe40583a"
+      },
+      {
+        "instanceId": "e894649ba3bb550d8a2d9463c869f11a",
+        "status": "Completed",
+        "activityOutput": "detached:e894649ba3bb550d8a2d9463c869f11a"
+      }
+    ]
+  }
+}
