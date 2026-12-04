@@ -77,36 +77,36 @@ static async Task<IResult> RunScenario(
     var originalDetachedId = launch.DetachedWorkflowInstanceCreated.InstanceId;
     var schedules = sourceHistory.Where(entry => entry.TaskScheduled?.Name == nameof(ProbeActivity)).ToArray();
     await client.WaitForWorkflowCompletionAsync(originalDetachedId, false, cancellation);
-    var before = scenario is RerunScenario.Before or RerunScenario.Both
+    var rerunBefore = scenario is RerunScenario.Before or RerunScenario.Both
         ? await Rerun(schedules[0].EventId, "before")
         : null;
-    var after = scenario is RerunScenario.After or RerunScenario.Both
+    var rerunAfter = scenario is RerunScenario.After or RerunScenario.Both
         ? await Rerun(schedules[1].EventId, "after")
         : null;
-    var duplicate = after is not null && after.DetachedInstanceIds.Contains(originalDetachedId)
-        && after.DetachedRuns.Any(run => run.InstanceId != originalDetachedId
+    var duplicate = rerunAfter is not null && rerunAfter.DetachedInstanceIds.Contains(originalDetachedId)
+        && rerunAfter.DetachedRuns.Any(run => run.InstanceId != originalDetachedId
             && run.ActivityOutput == $"detached:{run.InstanceId}");
 
     var source = new { instanceId = sourceId, status = sourceState.RuntimeStatus.ToString(), detachedEventId = launch.EventId, originalDetachedId };
     if (scenario == RerunScenario.Before)
     {
-        return Results.Ok(new { source, before });
+        return Results.Ok(new { source, rerunBefore });
     }
 
     logger.LogInformation(
         "Source {SourceId} launched {OriginalDetachedId}. Rerun {RerunId} from event {EventId} has detached instances {DetachedIds}",
-        sourceId, originalDetachedId, after!.InstanceId, after.EventId, string.Join(", ", after.DetachedInstanceIds));
+        sourceId, originalDetachedId, rerunAfter!.InstanceId, rerunAfter.EventId, string.Join(", ", rerunAfter.DetachedInstanceIds));
     if (scenario == RerunScenario.After)
     {
-        return Results.Ok(new { reproduced = duplicate, source, after });
+        return Results.Ok(new { reproduced = duplicate, source, rerunAfter });
     }
 
     return Results.Ok(new
     {
         reproduced = duplicate,
         source,
-        before,
-        after,
+        rerunBefore,
+        rerunAfter,
     });
 
     async Task<HistoryEvent[]> ReadHistory(string id)

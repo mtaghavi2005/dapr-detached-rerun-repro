@@ -111,17 +111,17 @@ Each request has its own source workflow and trace. The combined `POST /repro` e
 
 ### How to identify the duplicate
 
-For `POST /repro/after`, compare `source.originalDetachedId` with `after.detachedInstanceIds`. If `reproduced` is `true`, the latter contains the original ID and an unexpected new ID, and `after.detachedRuns` shows the activity output from both. The source's failed status is intentional.
+For `POST /repro/after`, compare `source.originalDetachedId` with `rerunAfter.detachedInstanceIds`. If `reproduced` is `true`, the latter contains the original ID and an unexpected new ID, and `rerunAfter.detachedRuns` shows the activity output from both. The source's failed status is intentional.
 
 The [observed response](docs/observed-1.19.0.json) is from the combined `POST /repro` endpoint:
 
 | Result | Detached instance ID | Meaning |
 |---|---|---|
 | `source.originalDetachedId` | `5e4d54fdb1a951af99bfa912fe40583a` | Original detached workflow A |
-| `before.detachedInstanceIds` | `068f3d2a1150507e88cedadad3d75d34` | Expected new workflow B from the control rerun |
-| `after.detachedInstanceIds` | `5e4d54fdb1a951af99bfa912fe40583a`, `e894649ba3bb550d8a2d9463c869f11a` | Original A **and unexpected new workflow C** |
+| `rerunBefore.detachedInstanceIds` | `068f3d2a1150507e88cedadad3d75d34` | Expected new workflow B from the control rerun |
+| `rerunAfter.detachedInstanceIds` | `5e4d54fdb1a951af99bfa912fe40583a`, `e894649ba3bb550d8a2d9463c869f11a` | Original A **and unexpected new workflow C** |
 
-**The bug is the second ID in `after`:** `after.detachedRuns` shows that both A and C completed their detached activity. IDs change on each request; compare the values within the same response. The source's failed status is intentional.
+**The bug is the second ID in `rerunAfter`:** its `detachedRuns` shows that both A and C completed their detached activity. IDs change on each request; compare the values within the same response. The source's failed status is intentional.
 
 In Aspire, filter **Structured Logs** by `Executed detached` and use the trace ID for the request to isolate its entries. For `/repro/before`, expect the original A and control B. For `/repro/after`, expect only A, but the bug produces A and C. Match the IDs against the response; IDs differ between requests. Under **Traces**, open the relevant request and look for the Dapr.Workflow `WorkflowActivity ProbeActivity` spans and the custom `probe.detached` spans.
 

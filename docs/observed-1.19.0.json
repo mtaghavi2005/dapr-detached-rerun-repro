@@ -6,7 +6,7 @@
     "detachedEventId": 1,
     "originalDetachedId": "5e4d54fdb1a951af99bfa912fe40583a"
   },
-  "before": {
+  "rerunBefore": {
     "instanceId": "rerun-before-source-b12bbc157b7f4c60b6582beec07985e2",
     "eventId": 0,
     "status": "Completed",
@@ -21,7 +21,7 @@
       }
     ]
   },
-  "after": {
+  "rerunAfter": {
     "instanceId": "rerun-after-source-b12bbc157b7f4c60b6582beec07985e2",
     "eventId": 2,
     "status": "Completed",
