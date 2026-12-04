@@ -1,2 +1,8 @@
-### Run the reproduction
+### Control: rerun before the detached launch
+POST http://localhost:5267/repro/before
+
+### Bug reproduction: rerun after the detached launch
+POST http://localhost:5267/repro/after
+
+### Run both scenarios in one request
 POST http://localhost:5267/repro

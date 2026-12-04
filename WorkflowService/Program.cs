@@ -5,8 +5,10 @@ using Dapr.Workflow.Client;
 using Grpc.Net.Client;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Trace;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddOpenApi();
 builder.Services.AddDaprWorkflow(options =>
 {
     options.RegisterWorkflow<ParentWorkflow>();
@@ -20,19 +22,37 @@ builder.Logging.AddOpenTelemetry(options =>
 });
 builder.Services.AddOpenTelemetry().WithTracing(tracing => tracing
     .AddAspNetCoreInstrumentation()
+    .AddSource("Dapr.Workflow")
     .AddSource(ProbeActivity.Telemetry.Name)
     .AddOtlpExporter());
 
 var app = builder.Build();
-app.MapGet("/", () => Results.Text("Send POST /repro to run the detached-workflow rerun reproduction."));
-app.MapPost("/repro", RunRepro);
+app.MapOpenApi();
+app.MapScalarApiReference(options => options.DisableAgent());
+app.MapGet("/", () => Results.Text("Use Scalar at /scalar/v1 to run the detached-workflow rerun reproduction."));
+app.MapPost("/repro", RunRepro)
+    .WithSummary("Run both rerun scenarios");
+app.MapPost("/repro/before", (DaprWorkflowClient client, IConfiguration configuration, ILoggerFactory loggerFactory, CancellationToken cancellation) =>
+    RunScenario(client, configuration, loggerFactory, cancellation, RerunScenario.Before))
+    .WithSummary("Run the control: rerun before the detached launch");
+app.MapPost("/repro/after", (DaprWorkflowClient client, IConfiguration configuration, ILoggerFactory loggerFactory, CancellationToken cancellation) =>
+    RunScenario(client, configuration, loggerFactory, cancellation, RerunScenario.After))
+    .WithSummary("Reproduce the bug: rerun after the detached launch");
 app.Run();
 
-static async Task<IResult> RunRepro(
+static Task<IResult> RunRepro(
     DaprWorkflowClient client,
     IConfiguration configuration,
     ILoggerFactory loggerFactory,
-    CancellationToken requestAborted)
+    CancellationToken requestAborted) =>
+    RunScenario(client, configuration, loggerFactory, requestAborted, RerunScenario.Both);
+
+static async Task<IResult> RunScenario(
+    DaprWorkflowClient client,
+    IConfiguration configuration,
+    ILoggerFactory loggerFactory,
+    CancellationToken requestAborted,
+    RerunScenario scenario)
 {
     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(requestAborted);
     timeout.CancelAfter(TimeSpan.FromSeconds(45));
@@ -56,19 +76,35 @@ static async Task<IResult> RunRepro(
     var launch = sourceHistory.Single(entry => entry.DetachedWorkflowInstanceCreated is not null);
     var originalDetachedId = launch.DetachedWorkflowInstanceCreated.InstanceId;
     var schedules = sourceHistory.Where(entry => entry.TaskScheduled?.Name == nameof(ProbeActivity)).ToArray();
-    var before = await Rerun(schedules[0].EventId, "before");
-    var after = await Rerun(schedules[1].EventId, "after");
-    var duplicate = after.DetachedInstanceIds.Contains(originalDetachedId)
+    await client.WaitForWorkflowCompletionAsync(originalDetachedId, false, cancellation);
+    var before = scenario is RerunScenario.Before or RerunScenario.Both
+        ? await Rerun(schedules[0].EventId, "before")
+        : null;
+    var after = scenario is RerunScenario.After or RerunScenario.Both
+        ? await Rerun(schedules[1].EventId, "after")
+        : null;
+    var duplicate = after is not null && after.DetachedInstanceIds.Contains(originalDetachedId)
         && after.DetachedRuns.Any(run => run.InstanceId != originalDetachedId
             && run.ActivityOutput == $"detached:{run.InstanceId}");
 
+    var source = new { instanceId = sourceId, status = sourceState.RuntimeStatus.ToString(), detachedEventId = launch.EventId, originalDetachedId };
+    if (scenario == RerunScenario.Before)
+    {
+        return Results.Ok(new { source, before });
+    }
+
     logger.LogInformation(
         "Source {SourceId} launched {OriginalDetachedId}. Rerun {RerunId} from event {EventId} has detached instances {DetachedIds}",
-        sourceId, originalDetachedId, after.InstanceId, after.EventId, string.Join(", ", after.DetachedInstanceIds));
+        sourceId, originalDetachedId, after!.InstanceId, after.EventId, string.Join(", ", after.DetachedInstanceIds));
+    if (scenario == RerunScenario.After)
+    {
+        return Results.Ok(new { reproduced = duplicate, source, after });
+    }
+
     return Results.Ok(new
     {
         reproduced = duplicate,
-        source = new { instanceId = sourceId, status = sourceState.RuntimeStatus.ToString(), detachedEventId = launch.EventId, originalDetachedId },
+        source,
         before,
         after,
     });
@@ -105,6 +141,8 @@ static async Task<IResult> RunRepro(
         return new RerunResult(id, eventId, state.RuntimeStatus.ToString(), detachedIds, detachedRuns);
     }
 }
+
+internal enum RerunScenario { Before, After, Both }
 
 internal sealed record RerunResult(
     string InstanceId, int EventId, string Status, string[] DetachedInstanceIds, List<DetachedRun> DetachedRuns);

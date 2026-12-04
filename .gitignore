@@ -4,3 +4,4 @@ obj/
 .idea/
 .DS_Store
 *.user
+docs/dapr-issue.md
